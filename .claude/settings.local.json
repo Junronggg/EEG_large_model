@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -m py_compile configs.py lance_dataset.py dist_utils.py model.py trainer.py largeScale_pretrain_main.py)",
+      "Bash(python -m py_compile model.py)",
+      "Bash(python -m py_compile configs.py lance_dataset.py dist_utils.py model.py trainer.py largeScale_pretrain_main.py prefetch_loader.py)"
+    ]
+  }
+}
