@@ -1,4 +1,6 @@
 storage_options.json
+.DS_Store
+.claude/
 __pycache__/
 *.pyc
 *.pt

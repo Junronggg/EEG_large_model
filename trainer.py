@@ -47,8 +47,13 @@ def _rank():
     return 0
 
 
-def _should_print_timing(cfg):
-    if getattr(cfg.train, "print_timing_all_ranks", True):
+def _should_print_timing(cfg, step):
+    if not getattr(cfg.train, "print_step_timing", True):
+        return False
+    print_every = int(getattr(cfg.train, "print_every", 50))
+    if print_every <= 0 or step % print_every != 0:
+        return False
+    if getattr(cfg.train, "print_timing_all_ranks", False):
         return True
     return is_main_process()
 
@@ -162,7 +167,7 @@ def train_one_epoch(
         compute_time = time.perf_counter() - compute_start
         end = time.perf_counter()
 
-        if _should_print_timing(cfg):
+        if _should_print_timing(cfg, step):
             cur_lr = optimizer.param_groups[0]["lr"]
             update_tag = "update" if is_step else "accum"
             print(

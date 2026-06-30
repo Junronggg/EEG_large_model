@@ -348,6 +348,7 @@ def main():
         rank=rank,
         shuffle=True,
         seed=cfg.train.seed,
+        locality_group_size=getattr(cfg.train, "locality_group_size", 1),
     )
     val_batch_sampler = DistributedBlockBatchSampler(
         val_ranges,
@@ -356,11 +357,13 @@ def main():
         rank=rank,
         shuffle=False,
         seed=cfg.train.seed,
+        locality_group_size=1,
     )
     rank0_print(
         f"train batches/rank={len(train_batch_sampler)}, "
         f"val batches/rank={len(val_batch_sampler)}, "
-        f"dropped_train_rows={train_batch_sampler.dropped_rows}"
+        f"dropped_train_rows={train_batch_sampler.dropped_rows}, "
+        f"locality_group_size={getattr(cfg.train, 'locality_group_size', 1)}"
     )
 
     # lance 不是 fork-safe -> worker 必须用 spawn/forkserver 创建 (num_workers=0 时不需要)

@@ -80,7 +80,7 @@ class TrainConfig:
     seed: int = 42
     device: str = "cuda"
 
-    batch_size: int = 8            # per-GPU micro-batch (conservative for 40GB+)
+    batch_size: int = 64            # per-GPU micro-batch (conservative for 40GB+)
     num_workers: int = 4           # feed GPUs from TOS without starving them
     prefetch_factor: int = 2        # DataLoader batches prefetched per worker
     # lance 不是 fork-safe; DataLoader worker 必须用 spawn/forkserver 创建, 否则 segfault。
@@ -95,16 +95,20 @@ class TrainConfig:
     lr: float = 3e-4               # peak LR (cosine target)
     weight_decay: float = 0.1      # 0.1 is standard for 1B transformers
     betas: tuple = (0.9, 0.95)     # 0.95 is standard for transformer pretraining
-    print_every: int = 5
-    print_timing_all_ranks: bool = True
+    print_every: int = 50
+    print_timing_all_ranks: bool = False
+    print_step_timing: bool = True
+    # Shuffle groups of adjacent batches instead of every individual batch.
+    # This keeps TOS/FUSE reads local for longer while preserving epoch shuffle.
+    locality_group_size: int = 64
 
     # ---- scaling additions ----
     use_amp: bool = True           # Step 1: bf16 mixed precision
     amp_dtype: str = "bf16"        # "bf16" or "fp16"
     use_grad_checkpoint: bool = True   # Step 2
     grad_clip: float = 1.0         # Step 4
-    warmup_steps: int = 2000       # Step 4
-    grad_accum_steps: int = 8      # Step 5: effective batch = batch_size * grad_accum * world_size
+    warmup_steps: int = 1000       # Step 4
+    grad_accum_steps: int = 1      # Step 5: effective batch = batch_size * grad_accum * world_size
     use_fused_adam: bool = True    # Step 6
 
     # ---- distributed (launch with 4 GPUs via torchrun --nproc_per_node=4) ----

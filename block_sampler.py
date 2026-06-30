@@ -80,23 +80,31 @@ class DistributedBlockBatchSampler(Sampler):
     """
 
     def __init__(self, part_ranges, batch_size, num_replicas=1, rank=0,
-                 shuffle=True, seed=42):
+                 shuffle=True, seed=42, locality_group_size=1):
         self.batch_size = int(batch_size)
         self.num_replicas = max(1, int(num_replicas))
         self.rank = int(rank)
         self.shuffle = bool(shuffle)
         self.seed = int(seed)
+        self.locality_group_size = max(1, int(locality_group_size))
         self.epoch = 0
 
         # 每个块用其起始全局索引表示; 块覆盖 [start, start+batch_size)
         self._block_starts = []
+        self._locality_groups = []
         kept_rows = 0
         total_rows = 0
         for offset, length in part_ranges:
             total_rows += int(length)
             n_full = int(length) // self.batch_size
+            part_block_indices = []
             for b in range(n_full):
+                part_block_indices.append(len(self._block_starts))
                 self._block_starts.append(int(offset) + b * self.batch_size)
+            for i in range(0, len(part_block_indices), self.locality_group_size):
+                self._locality_groups.append(
+                    part_block_indices[i:i + self.locality_group_size]
+                )
             kept_rows += n_full * self.batch_size
 
         self.dropped_rows = total_rows - kept_rows
@@ -116,7 +124,12 @@ class DistributedBlockBatchSampler(Sampler):
         if self.shuffle:
             g = torch.Generator()
             g.manual_seed(self.seed + self.epoch)
-            order = torch.randperm(n, generator=g).tolist()
+            group_order = torch.randperm(len(self._locality_groups), generator=g).tolist()
+            order = [
+                block_idx
+                for group_idx in group_order
+                for block_idx in self._locality_groups[group_idx]
+            ]
         else:
             order = list(range(n))
 
@@ -124,5 +137,6 @@ class DistributedBlockBatchSampler(Sampler):
         mine = order[self.rank::self.num_replicas][:self._blocks_per_rank]
 
         bs = self.batch_size
-        for start in mine:
+        for block_idx in mine:
+            start = self._block_starts[block_idx]
             yield list(range(start, start + bs))
