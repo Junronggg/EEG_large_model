@@ -77,6 +77,7 @@ def train_one_epoch(
     total_loss = 0.0
     num_batches = 0
     accum = max(1, cfg.train.grad_accum_steps)
+    total_batches = len(loader)
 
     optimizer.zero_grad(set_to_none=True)
     end = time.perf_counter()
@@ -168,10 +169,13 @@ def train_one_epoch(
         end = time.perf_counter()
 
         if _should_print_timing(cfg, step):
+            current_step = step + 1
+            progress = 100.0 * current_step / max(1, total_batches)
             cur_lr = optimizer.param_groups[0]["lr"]
             update_tag = "update" if is_step else "accum"
             print(
-                f"rank={_rank()} step={step}, "
+                f"rank={_rank()} step={current_step}/{total_batches} "
+                f"({progress:.2f}%), "
                 f"loss={loss.item():.6f}, "
                 f"lr={cur_lr:.2e}, "
                 f"input_mask_ratio={token_mask.mean().item():.3f}, "
